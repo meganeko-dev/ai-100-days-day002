@@ -1,0 +1,1326 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Side Scroll Motocross Runner</title>
+  <style>
+    :root{
+      --bg:#0b1220;
+      --panel:#121a2c;
+      --text:#e7eefc;
+      --muted:#9fb0d6;
+      --accent:#59d3ff;
+      --danger:#ff5a7a;
+    }
+    *{box-sizing:border-box}
+    body{
+      margin:0;
+      font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Hiragino Sans", "Noto Sans JP", "Helvetica Neue", Arial;
+      background:linear-gradient(180deg,#070b14 0%, #0b1220 35%, #060a12 100%);
+      color:var(--text);
+    }
+    .wrap{
+      max-width:1100px;
+      margin:0 auto;
+      padding:16px;
+      display:grid;
+      grid-template-columns: minmax(320px, 1fr) 320px;
+      gap:14px;
+      align-items:start;
+    }
+    @media (max-width: 900px){
+      .wrap{grid-template-columns:1fr}
+    }
+    .card{
+      background:rgba(18,26,44,.88);
+      border:1px solid rgba(255,255,255,.08);
+      border-radius:16px;
+      box-shadow:0 20px 60px rgba(0,0,0,.35);
+      overflow:hidden;
+    }
+    .card-header{
+      padding:12px 14px;
+      display:flex;
+      align-items:center;
+      justify-content:space-between;
+      border-bottom:1px solid rgba(255,255,255,.08);
+      background:rgba(255,255,255,.03);
+      gap:10px;
+    }
+    .title{
+      font-weight:700;
+      letter-spacing:.2px;
+      font-size:14px;
+      color:rgba(255,255,255,.92);
+      display:flex;
+      align-items:center;
+      gap:10px;
+    }
+    .pill{
+      font-size:12px;
+      padding:4px 8px;
+      border-radius:999px;
+      border:1px solid rgba(255,255,255,.12);
+      color:var(--muted);
+      white-space:nowrap;
+    }
+    .game-area{position:relative}
+    canvas{
+      width:100%;
+      height:auto;
+      display:block;
+      background:radial-gradient(1200px 500px at 30% 10%, rgba(89,211,255,.12), transparent 60%),
+                 radial-gradient(1000px 600px at 80% 25%, rgba(255,90,122,.08), transparent 60%),
+                 linear-gradient(180deg, rgba(255,255,255,.03), rgba(255,255,255,0));
+    }
+    .overlay{
+      position:absolute;
+      inset:0;
+      display:grid;
+      place-items:center;
+      background:rgba(3,6,12,.62);
+      backdrop-filter: blur(6px);
+    }
+    .panel{
+      width:min(520px, calc(100% - 28px));
+      background:rgba(10,14,24,.88);
+      border:1px solid rgba(255,255,255,.12);
+      border-radius:18px;
+      padding:16px;
+      box-shadow:0 30px 80px rgba(0,0,0,.5);
+    }
+    .panel h1{
+      margin:0 0 8px;
+      font-size:18px;
+      letter-spacing:.3px;
+    }
+    .panel p{
+      margin:6px 0;
+      color:var(--muted);
+      line-height:1.5;
+      font-size:13px;
+    }
+    .row{
+      display:flex;
+      gap:10px;
+      flex-wrap:wrap;
+      align-items:center;
+      margin-top:12px;
+    }
+    button{
+      appearance:none;
+      border:1px solid rgba(255,255,255,.14);
+      background:rgba(255,255,255,.06);
+      color:var(--text);
+      padding:10px 12px;
+      border-radius:12px;
+      font-weight:700;
+      cursor:pointer;
+      transition:transform .06s ease, background .2s ease;
+    }
+    button:hover{background:rgba(255,255,255,.10)}
+    button:active{transform:translateY(1px)}
+    .btn-accent{
+      border-color:rgba(89,211,255,.35);
+      background:rgba(89,211,255,.14);
+    }
+    .btn-danger{
+      border-color:rgba(255,90,122,.35);
+      background:rgba(255,90,122,.12);
+    }
+    .hud{
+      display:flex;
+      gap:10px;
+      align-items:center;
+      justify-content:flex-end;
+      flex-wrap:wrap;
+      font-size:12px;
+      color:var(--muted);
+    }
+    .hud b{color:rgba(255,255,255,.92)}
+    .help{
+      padding:12px 14px 14px;
+    }
+    .help h2{
+      margin:0 0 8px;
+      font-size:14px;
+    }
+    .help ul{
+      margin:0;
+      padding-left:16px;
+      color:var(--muted);
+      line-height:1.6;
+      font-size:13px;
+    }
+    .kbd{
+      display:inline-block;
+      padding:2px 6px;
+      border-radius:7px;
+      border:1px solid rgba(255,255,255,.14);
+      background:rgba(255,255,255,.06);
+      color:rgba(255,255,255,.92);
+      font-size:12px;
+      font-weight:700;
+      transform: translateY(-1px);
+    }
+    .note{
+      margin-top:10px;
+      font-size:12px;
+      color:rgba(255,255,255,.7);
+      border-top:1px solid rgba(255,255,255,.08);
+      padding-top:10px;
+    }
+    .sr-only{position:absolute;left:-9999px}
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <!-- GAME -->
+    <div class="card game-area" aria-label="game">
+      <div class="card-header">
+        <div class="title">
+          <span>Motocross Runner</span>
+          <span class="pill">Jump / Holes / Hills</span>
+        </div>
+        <div class="hud">
+          <span>Distance: <b id="hudScore">0</b> m</span>
+          <span>Best: <b id="hudBest">0</b> m</span>
+          <span class="pill" id="hudState">TOP</span>
+        </div>
+      </div>
+
+      <canvas id="cv" width="900" height="480"></canvas>
+
+      <!-- TOP overlay -->
+      <div class="overlay" id="overlayTop">
+        <div class="panel">
+          <h1>Motocross Runner</h1>
+          <p>ジャンプで穴を回避して走り続けよう。坂は三角関数で自動生成されます。</p>
+          <p>ベストスコア（距離）はブラウザに保存されます。</p>
+          <div class="row">
+            <button class="btn-accent" id="btnStart">ゲームスタート</button>
+            <span class="pill">Best: <b id="topBest">0</b> m</span>
+          </div>
+          <p class="note">開始後 <b>1.5秒</b> たってからスクロールが始まります。</p>
+        </div>
+      </div>
+
+      <!-- GAMEOVER overlay -->
+      <div class="overlay" id="overlayOver" style="display:none">
+        <div class="panel">
+          <h1 style="margin-bottom:6px;color:var(--danger)">GAME OVER</h1>
+          <p>穴に落ちました。距離: <b id="overScore">0</b> m</p>
+          <p>ベスト: <b id="overBest">0</b> m</p>
+          <div class="row">
+            <button class="btn-accent" id="btnContinue">コンティニュー</button>
+            <button class="btn-danger" id="btnBackTop">ゲームTOPに戻る</button>
+          </div>
+          <p class="note">コンティニューすると最初から再スタートします（ベストは保持）。</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- HELP / CONTROLS -->
+    <div class="card">
+      <div class="card-header">
+        <div class="title">操作説明</div>
+        <div class="pill">HTML/CSS/JS</div>
+      </div>
+      <div class="help">
+        <h2>操作</h2>
+        <ul>
+          <li><span class="kbd">Space</span> / <span class="kbd">↑</span> / クリック / タップ：ジャンプ</li>
+          <li>穴の上で着地できないと落下してGAME OVER</li>
+          <li>着地時は<b>4回</b>バウンドして完全着地（その間はジャンプ画像）</li>
+        </ul>
+        <div class="note">
+          <b>実装メモ</b><br/>
+          ・坂：sin波の地形（高さは上に飛び出しすぎないように制限）<br/>
+          ・車体角度：地形の傾き（微分）から算出して回転<br/>
+          ・穴：地面が無い区間を生成（落下して画面下に接触で終了）
+        </div>
+      </div>
+    </div>
+  </div>
+
+<script>
+(() => {
+  // =========================================================
+  // Motocross Runner - Full JS (with Debug HUD + Log Download)
+  // =========================================================
+
+  // ====== Simple “generated” visuals (SVG) ======
+  const SPRITE_NORMAL = new Image();
+  const SPRITE_JUMP   = new Image();
+
+  const svgToDataUrl = (svg) => "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
+
+  const normalSvg = `
+  <svg xmlns="http://www.w3.org/2000/svg" width="120" height="70" viewBox="0 0 120 70">
+    <rect width="120" height="70" fill="none"/>
+    <circle cx="30" cy="52" r="11" fill="#0b1220" stroke="#59d3ff" stroke-width="3"/>
+    <circle cx="86" cy="52" r="11" fill="#0b1220" stroke="#59d3ff" stroke-width="3"/>
+    <path d="M30 52 L48 40 L70 40 L86 52" fill="none" stroke="#e7eefc" stroke-width="5" stroke-linecap="round"/>
+    <path d="M48 40 L40 52" fill="none" stroke="#e7eefc" stroke-width="5" stroke-linecap="round"/>
+    <path d="M70 40 L78 52" fill="none" stroke="#e7eefc" stroke-width="5" stroke-linecap="round"/>
+    <circle cx="62" cy="24" r="8" fill="#ff5a7a"/>
+    <path d="M58 32 L50 42" stroke="#ff5a7a" stroke-width="5" stroke-linecap="round"/>
+    <path d="M66 32 L74 42" stroke="#ff5a7a" stroke-width="5" stroke-linecap="round"/>
+    <path d="M58 32 L56 46" stroke="#ff5a7a" stroke-width="5" stroke-linecap="round"/>
+    <path d="M66 32 L68 46" stroke="#ff5a7a" stroke-width="5" stroke-linecap="round"/>
+  </svg>`;
+
+  const jumpSvg = `
+  <svg xmlns="http://www.w3.org/2000/svg" width="120" height="70" viewBox="0 0 120 70">
+    <rect width="120" height="70" fill="none"/>
+    <circle cx="34" cy="54" r="10" fill="#0b1220" stroke="#59d3ff" stroke-width="3"/>
+    <circle cx="88" cy="46" r="10" fill="#0b1220" stroke="#59d3ff" stroke-width="3"/>
+    <path d="M34 54 L52 38 L74 34 L88 46" fill="none" stroke="#e7eefc" stroke-width="5" stroke-linecap="round"/>
+    <path d="M52 38 L44 54" fill="none" stroke="#e7eefc" stroke-width="5" stroke-linecap="round"/>
+    <path d="M74 34 L80 46" fill="none" stroke="#e7eefc" stroke-width="5" stroke-linecap="round"/>
+    <circle cx="70" cy="18" r="8" fill="#ff5a7a"/>
+    <path d="M66 26 L58 36" stroke="#ff5a7a" stroke-width="5" stroke-linecap="round"/>
+    <path d="M74 26 L82 34" stroke="#ff5a7a" stroke-width="5" stroke-linecap="round"/>
+    <path d="M66 26 L62 42" stroke="#ff5a7a" stroke-width="5" stroke-linecap="round"/>
+    <path d="M74 26 L74 42" stroke="#ff5a7a" stroke-width="5" stroke-linecap="round"/>
+  </svg>`;
+
+  SPRITE_NORMAL.src = svgToDataUrl(normalSvg);
+  SPRITE_JUMP.src   = svgToDataUrl(jumpSvg);
+
+  // ====== DOM ======
+  const cv = document.getElementById("cv");
+  const ctx = cv.getContext("2d");
+
+  const overlayTop  = document.getElementById("overlayTop");
+  const overlayOver = document.getElementById("overlayOver");
+
+  const hudScore = document.getElementById("hudScore");
+  const hudBest  = document.getElementById("hudBest");
+  const hudState = document.getElementById("hudState");
+
+  const topBest   = document.getElementById("topBest");
+  const overScore = document.getElementById("overScore");
+  const overBest  = document.getElementById("overBest");
+
+  const btnStart    = document.getElementById("btnStart");
+  const btnContinue = document.getElementById("btnContinue");
+  const btnBackTop  = document.getElementById("btnBackTop");
+
+  // ===== Jump QoL =====
+  const JUMP_BUFFER_SEC = 0.12;  // 120ms
+  const COYOTE_SEC      = 0.10;  // 100ms
+  
+  let jumpBufferedUntil = -Infinity;
+  let lastGroundedAt    = -Infinity; // performance.now() 秒換算で持つ
+
+
+  // ====== Game constants ======
+  const W = cv.width, H = cv.height;
+
+  const groundBand = 96;
+  const baseY = H - groundBand;
+  const ceilingMargin = 54;
+
+  const playerX = 150;
+  const gravity = 2100;
+  const jumpVel = 760;
+  const startDelaySec = 1.5;
+
+  // pit floor (player bottom anchor)
+  const PIT_FLOOR = H - 2;
+
+  // hills (raw sine)
+  const hill = {
+    amp: 42,
+    wavelength: 520,
+    amp2: 18,
+    wavelength2: 240
+  };
+
+  // terrain slope control
+  const TERRAIN_STEP = 6;
+  const MAX_SLOPE_DEG = 35;
+  const MAX_DY_PER_STEP = Math.tan(MAX_SLOPE_DEG * Math.PI/180) * TERRAIN_STEP;
+  const terrainCache = new Map(); // idx->y
+
+  // ===== Terrain forward-generation cursor =====
+  let terrainGenIdx = 0;
+  let terrainGenY = null;
+
+
+  // holes
+  const hole = {
+    minGap: 220,
+    maxGap: 520,
+    minW: 70,
+    maxW: 150
+  };
+
+  // ====== Utility ======
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+
+  // ====== State ======
+  const BEST_KEY = "mxrunner_best_m";
+  let best = Number(localStorage.getItem(BEST_KEY) || 0);
+
+  const State = { TOP:"TOP", READY:"READY", PLAY:"PLAY", OVER:"OVER" };
+  let state = State.TOP;
+
+  // world
+  let worldX = 0;
+  let speed = 340;
+  let distanceM = 0;
+  let readyTimer = 0;
+
+  // hole list (world coordinates)
+  let holes = [];
+
+  // scroll easing stop when falling into a hole
+  let scrollPauseMode = "NONE"; // "NONE" | "EASING" | "PAUSED"
+  let scrollEaseT = 0;
+  let scrollEaseFromSpeed = 0;
+  const SCROLL_EASE_DURATION = 0.15;
+
+  // player
+  const player = {
+    w: 92,
+    h: 54,
+    y: 0, vy: 0,
+    angle: 0,
+    isJumping: false,
+    bounceLeft: 0,
+    inAir: false,
+
+    // hole falling / anti-warp + inertia feel
+    inHoleFall: false,
+    screenX: playerX,
+    fallVX: 0,
+    fallHole: null,
+
+    // jump eligibility
+    grounded: false,
+    groundedFrames: 0
+  };
+
+  // time
+  let lastT = performance.now();
+
+  // ===== DEBUG =====
+  const DEBUG = true;
+  const DBG_MAX = 2000;
+  const dbg = {
+    enabled: DEBUG,
+    events: [],
+    hud: { show: true }
+  };
+
+  function dbgLog(type, data = {}){
+    if(!dbg.enabled) return;
+    const t = performance.now();
+    dbg.events.push({ t: Math.round(t), type, ...data });
+    if(dbg.events.length > DBG_MAX) dbg.events.shift();
+  }
+
+  function dbgDownload(){
+    const blob = new Blob([JSON.stringify({
+      meta: {
+        date: new Date().toISOString(),
+        userAgent: navigator.userAgent
+      },
+      events: dbg.events
+    }, null, 2)], { type: "application/json" });
+
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = `mxrunner_log_${Date.now()}.json`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+  }
+
+  function dbgDownloadCSV(){
+    const header = ["t","type","state","wx","screenX","y","vy","grounded","inAir","isJumping","bounceLeft","hole","canJump","reason","ySurf"];
+    const rows = [header.join(",")];
+
+    for(const e of dbg.events){
+      const row = header.map(k => {
+        const v = e[k];
+        if(v === undefined) return "";
+        const s = String(v).replaceAll('"','""');
+        return `"${s}"`;
+      });
+      rows.push(row.join(","));
+    }
+
+    const blob = new Blob([rows.join("\n")], { type: "text/csv" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = `mxrunner_log_${Date.now()}.csv`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+  }
+
+  // ====== Terrain ======
+  const maxHillAmp = Math.max(12, baseY - ceilingMargin);
+
+  function rawTerrainY(x){
+    const ampA = clamp(hill.amp, 0, maxHillAmp);
+    const ampB = clamp(hill.amp2, 0, maxHillAmp * 0.5);
+    const y =
+      baseY
+      - ampA * Math.sin((2*Math.PI * x) / hill.wavelength)
+      - ampB * Math.sin((2*Math.PI * x) / hill.wavelength2);
+    return clamp(y, ceilingMargin, baseY);
+  }
+
+  function terrainSampleIndex(x){
+    return Math.floor(x / TERRAIN_STEP);
+  }
+
+  // Continuous fill-from-nearest cache to avoid “teleport slopes”
+  // function terrainY(x){
+  //   const idx = terrainSampleIndex(x);
+  //   if(terrainCache.has(idx)) return terrainCache.get(idx);
+
+  //   if(terrainCache.size === 0){
+  //     const y0 = clamp(rawTerrainY(idx * TERRAIN_STEP), ceilingMargin, baseY);
+  //     terrainCache.set(idx, y0);
+  //     return y0;
+  //   }
+
+  //   let nearestIdx = null;
+  //   let bestDist = Infinity;
+  //   for(const k of terrainCache.keys()){
+  //     const d = Math.abs(k - idx);
+  //     if(d < bestDist){
+  //       bestDist = d;
+  //       nearestIdx = k;
+  //     }
+  //   }
+
+  //   let curIdx = nearestIdx;
+  //   let curY = terrainCache.get(nearestIdx);
+  //   const step = (idx > curIdx) ? 1 : -1;
+
+  //   while(curIdx !== idx){
+  //     const nextIdx = curIdx + step;
+  //     const rawY = rawTerrainY(nextIdx * TERRAIN_STEP);
+  //     const dy = clamp(rawY - curY, -MAX_DY_PER_STEP, MAX_DY_PER_STEP);
+  //     const nextY = clamp(curY + dy, ceilingMargin, baseY);
+  //     terrainCache.set(nextIdx, nextY);
+  //     curIdx = nextIdx;
+  //     curY = nextY;
+  //   }
+  //   return curY;
+  // }
+
+  function terrainY(x){
+    const idx = terrainSampleIndex(x);
+
+    // キャッシュがあれば返す
+    if(terrainCache.has(idx)) return terrainCache.get(idx);
+
+    // 未来側なら、カーソルで必ず前進生成して埋める
+    if(terrainGenY === null) ensureTerrainUpTo(idx);
+    else if(idx > terrainGenIdx) ensureTerrainUpTo(idx);
+
+    if(terrainCache.has(idx)) return terrainCache.get(idx);
+
+    // 過去側がキャッシュから消えていた場合は raw を返す（描画範囲のキャッシュを広めに保持すると安定）
+    return clamp(rawTerrainY(idx * TERRAIN_STEP), ceilingMargin, baseY);
+  }
+
+
+  function ensureTerrainUpTo(idx){
+    // 初期化（最初に呼ばれた時）
+    if(terrainGenY === null){
+      terrainGenIdx = 0;
+      terrainGenY = clamp(rawTerrainY(0), ceilingMargin, baseY);
+      terrainCache.set(terrainGenIdx, terrainGenY);
+    }
+
+    while(terrainGenIdx < idx){
+      const nextIdx = terrainGenIdx + 1;
+
+      const rawY = rawTerrainY(nextIdx * TERRAIN_STEP);
+
+      // 傾斜制限（dy制限）
+      const dy = clamp(rawY - terrainGenY, -MAX_DY_PER_STEP, MAX_DY_PER_STEP);
+
+      terrainGenY = clamp(terrainGenY + dy, ceilingMargin, baseY);
+      terrainGenIdx = nextIdx;
+
+      terrainCache.set(terrainGenIdx, terrainGenY);
+    }
+  }
+
+
+  function terrainAngle(x){
+    const idx = terrainSampleIndex(x);
+    const y1 = terrainY((idx - 1) * TERRAIN_STEP);
+    const y2 = terrainY((idx + 1) * TERRAIN_STEP);
+    const dy = (y2 - y1);
+    const dx = (2 * TERRAIN_STEP);
+    return Math.atan(dy / dx);
+  }
+
+  // function cleanupTerrainCache(){
+  //   // widen margins if needed
+  //   const leftIdx = terrainSampleIndex(worldX - 1200);
+  //   const rightIdx = terrainSampleIndex(worldX + W + 1200);
+  //   for(const k of terrainCache.keys()){
+  //     if(k < leftIdx || k > rightIdx) terrainCache.delete(k);
+  //   }
+  // }
+
+  function cleanupTerrainCache(){
+    // 右はほどほど、左は多めに残す（過去の地形が消えて変形しないように）
+    const leftIdx  = terrainSampleIndex(worldX - 6000);
+    const rightIdx = terrainSampleIndex(worldX + W + 2000);
+
+    for(const k of terrainCache.keys()){
+      if(k < leftIdx || k > rightIdx) terrainCache.delete(k);
+    }
+  }
+
+
+  // ====== Holes ======
+  function isHoleAt(x){
+    for(const h of holes){
+      if(x >= h.x && x <= h.x + h.w) return true;
+    }
+    return false;
+  }
+
+  function getHoleAt(x){
+    for(const h of holes){
+      if(x >= h.x && x <= h.x + h.w) return h;
+    }
+    return null;
+  }
+
+  // Range hole test with epsilon to avoid “missing lines at edges”
+  function isHoleInRange(x0, x1){
+    // 描画線が欠けないよう、穴の端を少しだけ“無視”する
+    const eps = TERRAIN_STEP * 0.9;  // 0.6→0.9くらいに上げると欠けに強い
+    const a0 = x0 + eps;
+    const a1 = x1 - eps;
+    const cx = (x0 + x1) * 0.5;
+
+    for(const h of holes){
+        const h0 = h.x;
+        const h1 = h.x + h.w;
+
+        if(a0 < a1){
+        if(a1 > h0 && a0 < h1) return true;
+        }else{
+        // 区間が短いときは中心点判定
+        if(cx > h0 + eps && cx < h1 - eps) return true;
+        }
+    }
+    return false;
+    }
+
+
+  function nextHoleX(){
+    const last = holes.length ? holes[holes.length - 1] : null;
+    const start = last ? (last.x + last.w) : (worldX + 500);
+    const gap = hole.minGap + Math.random() * (hole.maxGap - hole.minGap);
+    return start + gap;
+  }
+
+  function ensureHoles(){
+    const viewRight = worldX + (W + 700);
+    while(holes.length === 0 || holes[holes.length - 1].x < viewRight){
+      const x = nextHoleX();
+      const w = hole.minW + Math.random() * (hole.maxW - hole.minW);
+      holes.push({x, w});
+    }
+    const viewLeft = worldX - 700;
+    while(holes.length && holes[0].x + holes[0].w < viewLeft){
+      holes.shift();
+    }
+  }
+
+  // ====== Rendering ======
+  function drawBackground(){
+    ctx.save();
+    ctx.globalAlpha = 0.35;
+    for(let i=0;i<40;i++){
+      const x = (i*97 + worldX*0.12) % W;
+      const y = (i*53) % (baseY - 140);
+      const r = (i%3)+1;
+      ctx.beginPath();
+      ctx.arc(x, y, r*0.6, 0, Math.PI*2);
+      ctx.fillStyle = "rgba(255,255,255,0.8)";
+      ctx.fill();
+    }
+    ctx.restore();
+
+    ctx.save();
+    ctx.fillStyle = "rgba(255,255,255,0.05)";
+    ctx.fillRect(0, baseY, W, H-baseY);
+    ctx.restore();
+
+    ctx.save();
+    ctx.strokeStyle = "rgba(89,211,255,0.35)";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(0, baseY);
+    ctx.lineTo(W, baseY);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // Draw terrain fill and top-line stroke without “vertical walls”
+  function drawTerrain(){
+    const step = TERRAIN_STEP;
+
+      // --- 1) FILL ---
+  ctx.save();
+  ctx.fillStyle = "rgba(231,238,252,0.06)";
+  let segment = null;
+
+  for(let sx=0; sx<=W; sx+=step){
+    const wx0 = worldX + sx;
+    const wx1 = wx0 + step;
+
+    // ★穴でも必ず地形生成（キャッシュ前進のため）
+    const y = terrainY(wx0);
+
+    const holeHere = isHoleInRange(wx0, wx1);
+    if(holeHere){
+      if(segment && segment.points.length >= 2){
+        ctx.beginPath();
+        ctx.moveTo(segment.startX, baseY);
+        for(const p of segment.points) ctx.lineTo(p.x, p.y);
+        ctx.lineTo(segment.endX, baseY);
+        ctx.closePath();
+        ctx.fill();
+      }
+      segment = null;
+      continue;
+    }
+
+    // 描画に y を使う（再計算しない）
+    if(!segment) segment = { startX: sx, points: [], endX: sx };
+    segment.points.push({ x: sx, y });
+    segment.endX = sx;
+  }
+
+  // 末尾セグメントを閉じる（既存のまま）
+  if(segment && segment.points.length >= 2){
+    ctx.beginPath();
+    ctx.moveTo(segment.startX, baseY);
+    for(const p of segment.points) ctx.lineTo(p.x, p.y);
+    ctx.lineTo(segment.endX, baseY);
+    ctx.closePath();
+    ctx.fill();
+  }
+
+  ctx.restore();
+
+    // --- 2) STROKE top line only ---
+    ctx.save();
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = "rgba(231,238,252,0.75)";
+    ctx.lineJoin = "round";
+    ctx.lineCap = "round";
+
+    let drawing = false;
+    let pointsInPath = 0;
+
+    for(let sx=0; sx<=W; sx+=step){
+        const wx0 = worldX + sx;
+        const wx1 = wx0 + step;
+
+        // ★ここを追加：穴でも地形生成してキャッシュ前進
+        const y = terrainY(wx0);
+
+        const holeHere = isHoleInRange(wx0, wx1);
+
+        if(holeHere){
+            if(drawing){
+            if(pointsInPath >= 2) ctx.stroke();
+            drawing = false;
+            pointsInPath = 0;
+            }
+            continue;
+        }
+
+        if(!drawing){
+            ctx.beginPath();
+            ctx.moveTo(sx, y);
+            drawing = true;
+            pointsInPath = 1;
+        }else{
+            ctx.lineTo(sx, y);
+            pointsInPath++;
+        }
+        }
+
+
+    if(drawing && pointsInPath >= 2) ctx.stroke();
+    ctx.restore();
+
+    // --- 3) HOLES ---
+    ctx.save();
+    for(const h of holes){
+      const sx = h.x - worldX;
+      if(sx > W+200 || sx + h.w < -200) continue;
+
+      ctx.fillStyle = "rgba(255,90,122,0.14)";
+      ctx.fillRect(sx, baseY, h.w, H-baseY);
+
+      // If the red outline visually “cuts” white lines, comment this out:
+      ctx.strokeStyle = "rgba(255,90,122,0.30)";
+      ctx.lineWidth = 2;
+      ctx.strokeRect(sx+1, baseY+1, h.w-2, H-baseY-2);
+    }
+    ctx.restore();
+  }
+
+  function drawPlayer(){
+    const sprite = player.isJumping ? SPRITE_JUMP : SPRITE_NORMAL;
+    ctx.save();
+    ctx.translate(player.screenX, player.y);
+    ctx.rotate(player.angle);
+
+    // shadow
+    ctx.save();
+    ctx.globalAlpha = 0.25;
+    ctx.fillStyle = "black";
+    ctx.beginPath();
+    ctx.ellipse(0, player.h*0.55, 42, 10, 0, 0, Math.PI*2);
+    ctx.fill();
+    ctx.restore();
+
+    ctx.drawImage(sprite, -player.w/2, -player.h, player.w, player.h);
+    ctx.restore();
+  }
+
+  function drawScore(){
+    ctx.save();
+    ctx.fillStyle = "rgba(255,255,255,0.85)";
+    ctx.font = "700 14px ui-sans-serif, system-ui";
+    ctx.fillText(`Distance: ${Math.floor(distanceM)} m`, 14, 24);
+    ctx.fillStyle = "rgba(159,176,214,0.9)";
+    ctx.font = "600 12px ui-sans-serif, system-ui";
+    ctx.fillText(`Best: ${best} m`, 14, 44);
+    ctx.restore();
+  }
+
+  function dbgDrawHUD(){
+    if(!dbg.enabled || !dbg.hud.show) return;
+
+    ctx.save();
+    ctx.fillStyle = "rgba(0,0,0,0.45)";
+    ctx.fillRect(10, 58, 360, 142);
+
+    ctx.fillStyle = "rgba(255,255,255,0.92)";
+    ctx.font = "12px ui-monospace, SFMono-Regular, Menlo, monospace";
+
+    const wx = worldX + player.screenX;
+    const holeObj = getHoleAt(wx);
+    const ySurf = holeObj ? baseY : terrainY(wx);
+
+    const lines = [
+      `state: ${state}`,
+      `worldX: ${worldX.toFixed(1)}  speed: ${speed.toFixed(1)}  pause: ${scrollPauseMode}`,
+      `wx: ${wx.toFixed(1)}  screenX: ${player.screenX.toFixed(1)}`,
+      `y: ${player.y.toFixed(1)}  vy: ${player.vy.toFixed(1)}  ySurf: ${ySurf.toFixed(1)}`,
+      `grounded: ${player.grounded}  inAir: ${player.inAir}`,
+      `isJumping: ${player.isJumping}  bounceLeft: ${player.bounceLeft}`,
+      `holeHere: ${!!holeObj}  inHoleFall: ${player.inHoleFall}`,
+    ];
+
+    let yy = 78;
+    for(const s of lines){
+      ctx.fillText(s, 18, yy);
+      yy += 14;
+    }
+    ctx.restore();
+  }
+
+  function render(){
+    ctx.clearRect(0,0,W,H);
+    drawBackground();
+    drawTerrain();
+    drawPlayer();
+    drawScore();
+    dbgDrawHUD();
+  }
+
+  // ====== Flow ======
+  function syncBestUI(){
+    hudBest.textContent = String(best);
+    topBest.textContent = String(best);
+  }
+
+  function resetRun(){
+    worldX = 0;
+    speed = 340;
+    distanceM = 0;
+    readyTimer = 0;
+
+    scrollPauseMode = "NONE";
+    scrollEaseT = 0;
+    scrollEaseFromSpeed = 0;
+
+    holes = [];
+    ensureHoles();
+
+    terrainCache.clear();
+
+    terrainGenIdx = 0;
+    terrainGenY = null;
+
+
+    player.vy = 0;
+    player.isJumping = false;
+    player.bounceLeft = 0;
+    player.inAir = false;
+
+    player.inHoleFall = false;
+    player.screenX = playerX;
+    player.fallVX = 0;
+    player.fallHole = null;
+
+    player.angle = 0;
+    player.grounded = true; // allow immediate jump at start
+    player.groundedFrames = 1;
+
+    const wx = worldX + player.screenX;
+    const holeObj = getHoleAt(wx);
+    player.y = holeObj ? baseY : terrainY(wx);
+
+    hudScore.textContent = "0";
+    dbgLog("reset");
+  }
+
+  function startReady(){
+    state = State.READY;
+    hudState.textContent = "READY";
+    overlayTop.style.display = "none";
+    overlayOver.style.display = "none";
+    resetRun();
+    dbgLog("start_ready");
+  }
+
+  function startPlay(){
+    state = State.PLAY;
+    hudState.textContent = "PLAY";
+    dbgLog("start_play");
+  }
+
+  function gameOver(){
+    state = State.OVER;
+    hudState.textContent = "OVER";
+
+    const score = Math.floor(distanceM);
+    if(score > best){
+      best = score;
+      localStorage.setItem(BEST_KEY, String(best));
+    }
+    syncBestUI();
+
+    overScore.textContent = String(score);
+    overBest.textContent = String(best);
+    overlayOver.style.display = "grid";
+
+    dbgLog("game_over", { score });
+  }
+
+  // ====== Input / Jump (with reason logging) ======
+  function jump(){
+  if(state !== State.PLAY && state !== State.READY){
+    dbgLog("jump_block", { reason: "bad_state", state });
+    return;
+  }
+
+  const wx = worldX + player.screenX;
+  const holeObj = getHoleAt(wx);
+
+  // 落下中だけは絶対にジャンプ不可
+  if(player.inHoleFall){
+    dbgLog("jump_block", { reason: "inHoleFall", state, wx, screenX: player.screenX });
+    return;
+  }
+
+  // ★ここが重要：
+  // 穴の上でもジャンプを弾かない。
+  // ただし nearSurface 判定の基準は「穴なら baseY」「地形なら terrainY」
+  const ySurf = holeObj ? baseY : terrainY(wx);
+
+  const EPS = 3.0;
+  const nearSurface = Math.abs(player.y - ySurf) <= EPS;
+  const canJump = !!player.grounded || nearSurface;
+
+  if(!canJump){
+    dbgLog("jump_block", {
+      reason: "not_grounded",
+      state,
+      wx,
+      screenX: player.screenX,
+      y: player.y,
+      ySurf: ySurf.toFixed(1),
+      vy: player.vy,
+      grounded: player.grounded,
+      inAir: player.inAir,
+      isJumping: player.isJumping,
+      bounceLeft: player.bounceLeft,
+      hole: !!holeObj,
+      canJump
+    });
+    return;
+  }
+
+  dbgLog("jump_ok", {
+    state, wx, screenX: player.screenX,
+    y: player.y, vy: player.vy,
+    grounded: player.grounded, nearSurface,
+    hole: !!holeObj,
+    canJump
+  });
+
+  player.vy = -jumpVel;
+  player.inAir = true;
+  player.isJumping = true;
+  player.bounceLeft = 4;
+  player.grounded = false;
+  player.groundedFrames = 0;
+}
+
+function performJump(){
+  // 実際にジャンプさせる処理（今の jump_ok の中身）
+  player.vy = -jumpVel;
+  player.inAir = true;
+  player.isJumping = true;
+  player.bounceLeft = 4;
+  player.grounded = false;
+  player.groundedFrames = 0;
+}
+
+function canJumpNowDetailed(){
+  if(state !== State.PLAY && state !== State.READY) return { ok:false, reason:"bad_state" };
+  if(player.inHoleFall) return { ok:false, reason:"inHoleFall" };
+
+  const wx = worldX + player.screenX;
+  const holeObj = getHoleAt(wx);
+
+  // ★穴の上でもジャンプは許可（落下中だけ禁止）
+  const ySurf = holeObj ? baseY : terrainY(wx);
+
+  const EPS = 3.0;
+  const nearSurface = Math.abs(player.y - ySurf) <= EPS;
+
+  const nowSec = performance.now() / 1000;
+  const coyoteOk = (nowSec - lastGroundedAt) <= COYOTE_SEC;
+
+  const ok = !!player.grounded || nearSurface || coyoteOk;
+
+  return {
+    ok,
+    reason: ok ? "ok" : "not_grounded",
+    wx,
+    hole: !!holeObj,
+    ySurf,
+    nearSurface,
+    coyoteOk
+  };
+}
+
+// 入力から呼ぶ（バッファを積む＋即時にいければジャンプ）
+function requestJump(){
+  const now = performance.now() / 1000;
+  jumpBufferedUntil = now + JUMP_BUFFER_SEC;
+
+  const st = canJumpNowDetailed();
+
+  dbgLog("jump_request", {
+    state,
+    wx: st.wx,
+    screenX: player.screenX,
+    y: player.y,
+    vy: player.vy,
+    grounded: player.grounded,
+    inAir: player.inAir,
+    isJumping: player.isJumping,
+    bounceLeft: player.bounceLeft,
+    hole: st.hole,
+    canJump: st.ok,
+    reason: st.reason,
+    ySurf: st.ySurf?.toFixed?.(1),
+    nearSurface: st.nearSurface,
+    coyoteOk: st.coyoteOk
+  });
+
+  if(st.ok){
+    dbgLog("jump_ok", {
+      state, wx: st.wx, screenX: player.screenX,
+      y: player.y, vy: player.vy,
+      grounded: player.grounded,
+      nearSurface: st.nearSurface,
+      hole: st.hole,
+      canJump: true
+    });
+    performJump();
+  }
+}
+
+
+
+  // ====== Update ======
+  function easeOutCubic(t){
+    return 1 - Math.pow(1 - t, 3);
+  }
+
+  function update(dt){
+  if(state === State.TOP) return;
+
+  // READY: delay before scrolling start
+  if(state === State.READY){
+    readyTimer += dt;
+    if(readyTimer >= startDelaySec) startPlay();
+  }
+
+  ensureHoles();
+  cleanupTerrainCache();
+
+  // Scroll / camera movement
+  if(state === State.PLAY){
+    if(scrollPauseMode === "NONE"){
+      speed += 10 * dt;
+      worldX += speed * dt;
+
+      distanceM += (speed * dt) / 100;
+      hudScore.textContent = String(Math.floor(distanceM));
+    }else if(scrollPauseMode === "EASING"){
+      scrollEaseT += dt;
+      const p = Math.min(1, scrollEaseT / SCROLL_EASE_DURATION);
+      const k = easeOutCubic(p);
+      const easedSpeed = scrollEaseFromSpeed * (1 - k);
+
+      worldX += easedSpeed * dt;
+      distanceM += (easedSpeed * dt) / 100;
+      hudScore.textContent = String(Math.floor(distanceM));
+
+      if(p >= 1){
+        speed = 0;
+        scrollPauseMode = "PAUSED";
+      }
+    }
+  }
+
+  // reset grounded each frame
+  player.grounded = false;
+
+  // --- Falling inside a hole: keep within walls, no escape ---
+  if(player.inHoleFall){
+    // vertical fall
+    player.vy += gravity * dt;
+    player.y += player.vy * dt;
+
+    // horizontal inertia decay + movement
+    player.fallVX *= Math.pow(0.15, dt);
+    player.screenX += player.fallVX * dt;
+
+    // clamp within hole walls (prevents “escaping” through right side)
+    if(player.fallHole){
+      const leftWall  = player.fallHole.x - worldX;
+      const rightWall = leftWall + player.fallHole.w;
+
+      const margin = player.w * 0.35;
+      player.screenX = clamp(player.screenX, leftWall + margin, rightWall - margin);
+    }
+
+    // angle returns to neutral
+    player.angle += (0 - player.angle) * (1 - Math.pow(0.001, dt));
+
+    // bottom clamp then game over
+    if(player.y >= PIT_FLOOR){
+      player.y = PIT_FLOOR;
+      player.vy = 0;
+      if(state !== State.OVER) gameOver();
+    }
+    return;
+  }
+
+  // Normal mode: keep X fixed
+  player.screenX = playerX;
+
+  // wx は screenX を固定した後に計算する
+  const wx = worldX + player.screenX;
+
+  // ===== Physics integrate（←これが無いとずっと浮きます）=====
+  player.vy += gravity * dt;
+  player.y += player.vy * dt;
+
+  // ===== Hole check (post-physics) =====
+  const holeNow = getHoleAt(wx);
+  if(holeNow){
+    const nearGround = player.y >= baseY - 6;
+
+    // nearGround を跨いだ瞬間に必ず落下開始
+    if(nearGround){
+      player.inHoleFall = true;
+      player.inAir = true;
+
+      player.fallHole = { x: holeNow.x, w: holeNow.w };
+      player.fallVX = Math.max(120, speed);
+
+      if(scrollPauseMode === "NONE"){
+        scrollPauseMode = "EASING";
+        scrollEaseT = 0;
+        scrollEaseFromSpeed = speed;
+      }
+
+      dbgLog("fall_start", { wx, holeX: holeNow.x, holeW: holeNow.w, speed });
+      return;
+    }
+
+    // 上空を飛んでる間だけ地面処理をしない（空中回転して return）
+    if(player.inAir){
+      const target = player.isJumping ? -0.18 : 0;
+      player.angle += (target - player.angle) * (1 - Math.pow(0.001, dt));
+      return;
+    }
+    // inAir でない（≒接地扱い）時は、このまま下の地面処理に流してOK
+    // ※ただし穴上での接地が起きないよう、地面処理側で穴は baseY 扱いにしない
+  }
+
+  // ===== Ground collision =====
+  const ySurf = terrainY(wx);
+  const targetY = ySurf;
+
+  if(player.y >= targetY){
+    player.y = targetY;
+    player.grounded = true;
+
+    // groundedになった時刻（コヨーテ用）
+    lastGroundedAt = performance.now() / 1000;
+
+    player.groundedFrames++;
+
+    if(player.inAir){
+      if(player.bounceLeft > 0){
+        const k = player.bounceLeft;
+        const restitution = 0.55 * (k / 4);
+        player.vy = -Math.abs(player.vy) * restitution;
+        player.bounceLeft -= 1;
+
+        if(Math.abs(player.vy) < 60){
+          player.vy = 0;
+          player.bounceLeft = 0;
+        }
+      }else{
+        player.vy = 0;
+        player.inAir = false;
+        player.isJumping = false;
+      }
+    }else{
+      player.vy = 0;
+    }
+
+    // ジャンプバッファ消化：着地した瞬間にジャンプ
+    const now = performance.now() / 1000;
+    if(jumpBufferedUntil >= now){
+      jumpBufferedUntil = -Infinity;
+      dbgLog("jump_buffer_fire", { state, wx: worldX + player.screenX, screenX: player.screenX });
+      performJump();
+    }
+
+  }else{
+    player.groundedFrames = 0;
+    player.inAir = true;
+  }
+
+  // ===== Angle =====
+  if(!player.inAir && state !== State.OVER){
+    const a = terrainAngle(wx);
+    player.angle += (a - player.angle) * (1 - Math.pow(0.001, dt));
+  }else{
+    const target = player.isJumping ? -0.18 : 0;
+    player.angle += (target - player.angle) * (1 - Math.pow(0.001, dt));
+  }
+}
+
+
+  function tick(t){
+    const dt = Math.min(0.033, (t - lastT) / 1000);
+    lastT = t;
+
+    if(state !== State.OVER) update(dt);
+    render();
+    requestAnimationFrame(tick);
+  }
+
+  // ====== UI bindings ======
+  syncBestUI();
+  hudScore.textContent = "0";
+  hudState.textContent = "TOP";
+
+  btnStart.addEventListener("click", () => startReady());
+  btnContinue.addEventListener("click", () => startReady());
+
+  btnBackTop.addEventListener("click", () => {
+    state = State.TOP;
+    hudState.textContent = "TOP";
+    overlayOver.style.display = "none";
+    overlayTop.style.display = "grid";
+    hudScore.textContent = "0";
+    distanceM = 0;
+    dbgLog("back_top");
+    render();
+  });
+
+  // Input logging + jump
+  window.addEventListener("keydown", (e) => {
+    if(e.code === "Space" || e.code === "ArrowUp"){
+      e.preventDefault();
+      dbgLog("input", { key: e.code, state });
+
+      if(state === State.TOP) startReady();
+    //   else jump();
+        else requestJump();
+    }
+
+    if(!dbg.enabled) return;
+
+    // D: toggle HUD
+    if(e.code === "KeyD"){
+      dbg.hud.show = !dbg.hud.show;
+      dbgLog("dbg_toggle_hud", { show: dbg.hud.show });
+    }
+
+    // L: download JSON log
+    if(e.code === "KeyL"){
+      dbgLog("dbg_download", { fmt: "json" });
+      dbgDownload();
+    }
+
+    // C: download CSV log
+    if(e.code === "KeyC"){
+      dbgLog("dbg_download", { fmt: "csv" });
+      dbgDownloadCSV();
+    }
+  }, {passive:false});
+
+  cv.addEventListener("pointerdown", () => {
+    dbgLog("input", { key: "pointerdown", state });
+    if(state === State.TOP) startReady();
+    // else jump();
+    else requestJump();
+  });
+
+  // ====== Boot ======
+  resetRun();
+  requestAnimationFrame(tick);
+})();
+
+</script>
+</body>
+</html>
